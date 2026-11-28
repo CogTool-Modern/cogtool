@@ -101,6 +101,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -160,6 +162,10 @@ public class ACTRPredictionAlgo extends APredictionAlgo
 
     private static final String ACTR_BOILERPLATE =
         "edu/cmu/cs/hcii/cogtool/resources/cogtool-actr.lisp";
+    private static final String ACT_TOUCH_TIMING =
+        "edu/cmu/cs/hcii/cogtool/resources/cogtool-act-touch-timing.lisp";
+    private static final String ACT_TOUCH_MOTOR =
+        "edu/cmu/cs/hcii/cogtool/resources/cogtool-act-touch-motor.lisp";
     private static final String CT_EXPLORER_SUPPORT =
         "edu/cmu/cs/hcii/cogtool/resources/ct-explorer-support.lisp";
     private static final String CT_EXPLORER_MODEL =
@@ -512,6 +518,7 @@ public class ACTRPredictionAlgo extends APredictionAlgo
                             Map<String, Object> variablesToDefine)
         throws IOException
     {
+        validateTouchSequence(script);
         backButtonLabels = new HashSet<String>(
                 Arrays.asList(CogToolPref.CTE_DEFAULT_BACK_LABEL.getString().split(BACK_BUTTON_SEPARATOR)));
         PrintWriter w = null;
@@ -558,6 +565,12 @@ public class ACTRPredictionAlgo extends APredictionAlgo
                 FileUtil.copyTextResourceToWriter(EMMA, w);
             }
             FileUtil.copyTextResourceToWriter(ACTR_BOILERPLATE, w);
+            boolean usesTouch = hasTouchGestures(script);
+            if (usesTouch) {
+                FileUtil.copyTextResourceToWriter(ACT_TOUCH_TIMING, w);
+                FileUtil.copyTextResourceToWriter(ACT_TOUCH_MOTOR, w);
+                outputTouchParameters(w, variablesToDefine);
+            }
             outputDesign(design, w);
             if (script != null) {
                 outputScript(script, startFrame, w);
@@ -572,6 +585,9 @@ public class ACTRPredictionAlgo extends APredictionAlgo
                     FileUtil.copyTextFileToPrintWriter(new File(s), w);
                 }
             }
+            if (usesTouch) {
+                w.println("\n(cogtouch-reset)");
+            }
             w.println("\n(setq *cogtool-result* (cogtool-run-model))");
         }
         finally {
@@ -581,6 +597,105 @@ public class ACTRPredictionAlgo extends APredictionAlgo
         }
     }
     
+    private static void outputTouchParameters(PrintWriter out, Map<String, Object> variables)
+    {
+        boolean defaults = !CogToolPref.RESEARCH.getBoolean() ||
+                           !CogToolPref.ACTR_ALTERNATIVE_PARAMETERS.getBoolean();
+        touchParameter(out, variables, "*cogtouch-swipe-speed*", defaults ?
+                       CogToolPref.TOUCH_SWIPE_SPEED.getIntDefault() : CogToolPref.TOUCH_SWIPE_SPEED.getInt());
+        touchParameter(out, variables, "*cogtouch-swipe-width*", defaults ?
+                       CogToolPref.TOUCH_SWIPE_WIDTH.getIntDefault() : CogToolPref.TOUCH_SWIPE_WIDTH.getInt());
+        touchParameter(out, variables, "*cogtouch-ppi*", defaults ?
+                       CogToolPref.TOUCH_PPI.getIntDefault() : CogToolPref.TOUCH_PPI.getInt());
+        touchParameter(out, variables, "*cogtouch-finger-height*", defaults ?
+                       CogToolPref.TOUCH_FINGER_HEIGHT.getDoubleDefault() : CogToolPref.TOUCH_FINGER_HEIGHT.getDouble());
+        touchParameter(out, variables, "*cogtouch-thumb-width*", defaults ?
+                       CogToolPref.TOUCH_THUMB_WIDTH.getDoubleDefault() : CogToolPref.TOUCH_THUMB_WIDTH.getDouble());
+        touchParameter(out, variables, "*cogtouch-finger-spacing*", defaults ?
+                       CogToolPref.TOUCH_FINGER_SPACING.getDoubleDefault() : CogToolPref.TOUCH_FINGER_SPACING.getDouble());
+        touchParameter(out, variables, "*cogtouch-rotation-width*", defaults ?
+                       CogToolPref.TOUCH_ROTATION_WIDTH.getDoubleDefault() : CogToolPref.TOUCH_ROTATION_WIDTH.getDouble());
+        out.println("(setf *pixels-per-inch-x* *cogtouch-ppi* *pixels-per-inch-y* *cogtouch-ppi*)");
+    }
+
+    private static void touchParameter(PrintWriter out, Map<String, Object> variables,
+                                       String name, Number value)
+    {
+        if (variables == null || !variables.containsKey(name)) {
+            out.println("(setq " + name + " " + value + ")");
+        }
+    }
+
+    /** Reject contact sequences the motor module cannot perform before
+     * starting Lisp, so an invalid demonstration cannot become a prediction. */
+    private static void validateTouchSequence(Script script)
+    {
+        if (script == null || !hasTouchGestures(script)) return;
+        EnumMap<TouchGesture.Hand, EnumSet<TouchGesture.Finger>> held =
+            new EnumMap<TouchGesture.Hand, EnumSet<TouchGesture.Finger>>(TouchGesture.Hand.class);
+        for (TouchGesture.Hand hand : TouchGesture.Hand.values()) {
+            held.put(hand, EnumSet.noneOf(TouchGesture.Finger.class));
+        }
+        for (DefaultModelGeneratorState state : script.getStepStates()) {
+            AScriptStep step = state.getScriptStep();
+            AAction action = step.getStepAction();
+            AAction ownerAction = step.getOwner() == null ? null : step.getOwner().getStepAction();
+            if (isOtherManualAction(action) || isOtherManualAction(ownerAction)) {
+                throw new ComputationException("A demonstration combining ACT-Touch gestures with " +
+                    "keyboard, mouse, or legacy touch actions cannot yet be predicted. " +
+                    "Regenerate older gesture scripts to remove previously generated mouse-homing steps.");
+            }
+            if (!(action instanceof TapAction)) continue;
+            TouchGesture gesture = ((TapAction) action).getGesture();
+            if (gesture == null) continue;
+            EnumSet<TouchGesture.Finger> contacts = held.get(gesture.hand);
+            if (gesture.kind == TouchGesture.Kind.TAP_RELEASE) {
+                if (!contacts.remove(gesture.finger)) {
+                    throw new ComputationException("Cannot release " + gesture.hand + " " +
+                        gesture.finger + ": the finger is not held on the screen.");
+                }
+                continue;
+            }
+            EnumSet<TouchGesture.Finger> used = EnumSet.of(gesture.finger);
+            if (gesture.kind == TouchGesture.Kind.PINCH || gesture.kind == TouchGesture.Kind.ROTATE) {
+                used.add(TouchGesture.Finger.THUMB);
+            }
+            else if (gesture.kind == TouchGesture.Kind.SWIPE) {
+                TouchGesture.Finger[] fingers = TouchGesture.Finger.values();
+                for (int i = 1; i < gesture.fingerCount; i++) {
+                    used.add(fingers[gesture.finger.ordinal() + i]);
+                }
+            }
+            for (TouchGesture.Finger finger : used) {
+                if (contacts.contains(finger)) {
+                    throw new ComputationException("Cannot perform " + gesture.kind + ": " +
+                        gesture.hand + " " + finger + " is held on the screen.");
+                }
+            }
+            if (gesture.kind == TouchGesture.Kind.TAP_HOLD) contacts.add(gesture.finger);
+        }
+    }
+
+    private static boolean isOtherManualAction(AAction action)
+    {
+        return action instanceof KeyAction || action instanceof GraffitiAction ||
+               action instanceof ButtonAction || action instanceof MoveMouseAction ||
+               action instanceof MouseHoverAction || action instanceof HomeAction ||
+               (action instanceof TapAction && ((TapAction) action).getGesture() == null);
+    }
+
+    private static boolean hasTouchGestures(Script script)
+    {
+        if (script == null) return false;
+        for (DefaultModelGeneratorState state : script.getStepStates()) {
+            AAction action = state.getScriptStep().getStepAction();
+            if (action instanceof TapAction && ((TapAction) action).getGesture() != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // While in normal CogTool we take special care of clicks and taps
     // in exactly the same location, this logic is not available to CT-E,
     // which causes trouble, particularly with taps. Therefore as a temporary
@@ -2246,7 +2361,8 @@ public class ACTRPredictionAlgo extends APredictionAlgo
             }
             else if (type.equals(ActionType.Tap)) {
                 if (((TapAction) action).getTapPressType() == TapPressType.Gesture) {
-                    throw new ComputationException("ACT-Touch gesture prediction is not yet supported.");
+                    touchGesture(step, source, ((TapAction) action).getGesture());
+                    return;
                 }
                 TapPressType pt = ((TapAction) action).getTapPressType();
                 int times = 1;
@@ -2317,6 +2433,79 @@ public class ACTRPredictionAlgo extends APredictionAlgo
                                                 + "ActionScriptStep. "
                                                 + "Check the FSM.");
             }
+        }
+
+        /** Emit a separate touch-hand move and gesture, with the transition
+         * delivered by the gesture's motor event rather than by the move. */
+        protected void touchGesture(AScriptStep step, TransitionSource source,
+                                    TouchGesture gesture)
+        {
+            startVisit(step, "TOUCH-GESTURE");
+            String hand = gesture.hand.name().toLowerCase(Locale.ROOT);
+            String finger = gesture.finger.name().toLowerCase(Locale.ROOT);
+            if (gesture.kind != TouchGesture.Kind.TAP_RELEASE) {
+                String target = safeGlobalName(source);
+                emitProduction(step, false,
+                    "(p find-touch-location-%c\n" +
+                    "  =goal> isa klm state %s\n" +
+                    "  ?frame> name %f status visible\n" +
+                    "==>\n" +
+                    "  !eval! %p\n" +
+                    "  +visual-location> isa visual-location value %a\n" +
+                    "  =goal> state %1S)\n" +
+                    "(spp find-touch-location-%c :u -1.0)", target);
+                emitProduction(step, false,
+                    "(p move-touch-hand-%c\n" +
+                    "  =goal> isa klm state %s\n" +
+                    "  =visual-location> isa visual-location value %a\n" +
+                    "  ?manual> state free\n" +
+                    "  ?frame> name %f status visible\n" +
+                    "==>\n" +
+                    "  !eval! %p\n" +
+                    "  +manual> isa ct-move hand %1a finger %2a loc =visual-location\n" +
+                    "  =visual-location>\n" +
+                    "  =goal> state %1S)", target, hand, finger);
+            }
+            String style;
+            String parameters = "";
+            switch (gesture.kind) {
+                case TAP: style = "ct-tap"; break;
+                case TAP_HOLD: style = "ct-hold"; break;
+                case TAP_RELEASE: style = "ct-release"; break;
+                case SWIPE:
+                    style = "ct-swipe";
+                    parameters = " r " + gesture.distance + " theta " + gesture.direction +
+                                 " num-fngrs " + gesture.fingerCount +
+                                 (gesture.speed == 0 ? "" : " swipe-speed " + gesture.speed);
+                    break;
+                case PINCH:
+                    style = "ct-pinch";
+                    parameters = " ct-start-width " + gesture.startWidth +
+                                 " ct-end-width " + gesture.endWidth;
+                    break;
+                case ROTATE:
+                    style = "ct-rotate";
+                    parameters = " ct-rotation " + gesture.rotation;
+                    break;
+                default: throw new ComputationException("Unknown touch gesture " + gesture.kind);
+            }
+            emitProduction(step, true,
+                "(p touch-gesture-%c\n" +
+                "  =goal> isa klm state %s\n" +
+                "  ?manual> state free\n" +
+                "  ?frame> name %f status visible\n" +
+                "==>\n" +
+                "  !eval! %p\n" +
+                "  +manual> isa %a hand %1a finger %2a%3a\n" +
+                "  =goal> state %1S)", style, hand, finger, parameters);
+            emitProduction(step, false,
+                "(p *touch-finished-%c\n" +
+                "  =goal> isa klm state %s\n" +
+                "  ?manual> state free\n" +
+                "==>\n" +
+                "  !eval! %p\n" +
+                "  =goal> state %1S)\n" +
+                "(spp *touch-finished-%c :at 0.0)");
         }
 
         // NOTE - the following is only here because older versions of

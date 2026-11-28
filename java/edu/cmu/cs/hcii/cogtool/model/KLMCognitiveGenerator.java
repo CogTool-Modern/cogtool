@@ -989,8 +989,13 @@ public class KLMCognitiveGenerator implements CognitiveModelGenerator
 
         DefaultModelGeneratorState nextState;
 
-        // For a Tap action, a move is implicit
-        if ((actionType == ActionType.Tap) ||
+        // ACT-Touch keeps its own hand position and does not home to the mouse.
+        if (action instanceof TapAction && ((TapAction) action).getGesture() != null) {
+            nextState = addStep(step, state, fsmState, stepStates);
+            nextState.setLastClickedWidget(actionTarget);
+        }
+        // For a conventional Tap action, a move is implicit
+        else if ((actionType == ActionType.Tap) ||
             (actionType == ActionType.MouseOver))
         {
             // Add home-to-mouse if necessary
@@ -1712,6 +1717,11 @@ public class KLMCognitiveGenerator implements CognitiveModelGenerator
                                                  stepStates);
                 }
             }
+        }
+        else if (action instanceof TapAction && ((TapAction) action).getGesture() != null) {
+            // Touch hands have independent positions; the ACT-R writer handles
+            // their movement and must not inherit the mouse cursor's position.
+            state = addStep(owner, state, nextFSMState, stepStates);
         }
         else {
             // Presumably, a tap action!  Move is implicit!

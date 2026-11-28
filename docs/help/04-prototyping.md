@@ -2698,14 +2698,23 @@ ACT-Touch gesture settings through **Configure...**. You can specify a tap,
 tap and hold, release, swipe, pinch or spread, or rotation, along with the
 hand and finger. Swipe settings include the number of consecutive fingers,
 distance in pixels, direction in radians, and speed; **Model default** leaves
-the speed to the eventual prediction model. Pinch widths are the distances
+the speed to the prediction model. Pinch widths are the distances
 between the finger and thumb in pixels. Swipe direction zero points right and
 positive angles turn clockwise on the screen. A positive rotation angle is clockwise.
 Settings are saved with the transition and included in CogTool XML exports.
 
-These actions currently describe transitions only. ACT-Touch prediction support
-is not yet implemented; a task containing one of these actions cannot receive
-an ACT-Touch prediction. The HTML prototype export does not implement the new
+CogTool can predict demonstrations made with these gestures. A release must
+follow a hold of the same finger and hand. CogTool rejects a gesture that uses
+a finger already held down. For now, a demonstration containing these
+ACT-Touch gestures cannot also contain keyboard, mouse, or the older touchscreen
+actions; separate touch-hand and keyboard/mouse hand movements are not yet
+integrated. An older gesture script may need to be regenerated to remove an
+automatically inserted mouse-home action before it can be predicted.
+
+The touch model settings are available under **Research Commands** when
+**Use alternative ACT-R parameters** is enabled. See
+[ACT-Touch prediction details](act-touch-prediction.html) for the defaults,
+assumptions, and validation. HTML prototype export does not implement the new
 gestures. Existing tap and stylus actions retain their previous behavior.
 
 Transitions can also be drawn to a nonexistent Frame by dragging to an

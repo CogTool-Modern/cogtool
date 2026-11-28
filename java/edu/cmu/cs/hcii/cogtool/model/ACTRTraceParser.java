@@ -641,6 +641,13 @@ public class ACTRTraceParser implements TraceParser<ResultStep>
                                         "Move Finger to ",
                                         true));
 
+        declareStep(new MotorStepParser("CT-MOVE-HAND LEFT", "Move Touch Hand", false, true));
+        declareStep(new MotorStepParser("CT-MOVE-HAND RIGHT", "Move Touch Hand"));
+        declareStep(new MotorStepParser("CT-(TAP|HOLD|RELEASE|SWIPE|PINCH|ROTATE) HAND LEFT .*",
+                                        "Touch ", true, true));
+        declareStep(new MotorStepParser("CT-(TAP|HOLD|RELEASE|SWIPE|PINCH|ROTATE) HAND RIGHT .*",
+                                        "Touch ", true, false));
+
         declareStep(new MotorStepParser("CLICK-MOUSE NIL", "Click Mouse"));
         declareStep(new MotorStepParser("CLICK-MOUSE T", "Tap"));
         declareStep(new MotorStepParser("HAND-TO-HOME", "Hand to Home"));

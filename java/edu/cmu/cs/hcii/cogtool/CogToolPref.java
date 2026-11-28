@@ -130,6 +130,13 @@ public enum CogToolPref {
     MOTOR_INITIATION("CogTool.MotorInitiation", Kind.INT, 50),
     PECK_FITTS_COEFF("CogTool.PeckFittsCoeff", Kind.INT, 75),
     ACTR_DAT("CogTool.ACTRDAT", Kind.INT, 50),
+    TOUCH_SWIPE_SPEED("CogTool.TouchSwipeSpeed", Kind.INT, 3),
+    TOUCH_SWIPE_WIDTH("CogTool.TouchSwipeWidth", Kind.INT, 500),
+    TOUCH_PPI("CogTool.TouchPPI", Kind.INT, 72),
+    TOUCH_FINGER_HEIGHT("CogTool.TouchFingerHeight", Kind.DOUBLE, 1.0),
+    TOUCH_THUMB_WIDTH("CogTool.TouchThumbWidth", Kind.DOUBLE, 1.0),
+    TOUCH_FINGER_SPACING("CogTool.TouchFingerSpacing", Kind.DOUBLE, 0.75),
+    TOUCH_ROTATION_WIDTH("CogTool.TouchRotationWidth", Kind.DOUBLE, 5.0),
     USE_EMMA("CogTool.UseEMMA", Kind.BOOLEAN, true),
     REGENERATE_AUTOMATICALLY("CogTool.RegenerateAutomatically", Kind.BOOLEAN, true), // No UI yet for modifying this
     NESTED_GROUPS_SHOWN_AT_TOP_LEVEL("CogTool.NestedGroupsShownAtTopLevel", Kind.BOOLEAN, false), // No UI yet for modifying this

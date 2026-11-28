@@ -31,10 +31,6 @@ final class TouchGestureDialog
         Shell shell = new Shell(parent, SWT.DIALOG_TRIM | SWT.APPLICATION_MODAL);
         shell.setText("Touch gesture");
         shell.setLayout(new GridLayout(2, false));
-        Label notice = new Label(shell, SWT.WRAP);
-        notice.setText("ACT-Touch gesture predictions are not yet available.");
-        notice.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 2, 1));
-
         Combo kind = combo(shell, "Gesture", new String[] {
             "Tap", "Tap and hold", "Release", "Swipe", "Pinch / spread", "Rotate" });
         Combo hand = combo(shell, "Hand", new String[] { "Left", "Right" });

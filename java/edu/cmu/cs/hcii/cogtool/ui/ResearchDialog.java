@@ -98,12 +98,16 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.FormAttachment;
 import org.eclipse.swt.layout.FormData;
 import org.eclipse.swt.layout.FormLayout;
+import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
+import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Spinner;
 
 import edu.cmu.cs.hcii.cogtool.CogToolPref;
 import edu.cmu.cs.hcii.cogtool.model.CachedGoogleSimilarity;
@@ -150,6 +154,9 @@ public class ResearchDialog extends WindowUtil.SimpleDialog
     private IntegerEntry motorInitiationEntry;
     private IntegerEntry peckFittsCoeffEntry;
     private IntegerEntry actrDATEntry;
+    private Composite touchSettings;
+    private Spinner touchSpeed, touchSwipeWidth, touchPpi, touchHeight,
+                    touchThumbWidth, touchSpacing, touchRotationWidth;
     private Combo cteBackButtonSemantics;
     private ManagedText cteBackButtonEntry;
     private Button enableLoggingCheckbox;
@@ -348,6 +355,26 @@ public class ResearchDialog extends WindowUtil.SimpleDialog
         actrDATUnitsLabel.setText(String.format("msec (default %d)",
                                                         CogToolPref.ACTR_DAT.getIntDefault()));
         
+        touchSettings = new Composite(dialog, SWT.NONE);
+        touchSettings.setLayout(new GridLayout(6, false));
+        Label touchHeading = new Label(touchSettings, SWT.NONE);
+        touchHeading.setText("ACT-Touch parameters");
+        touchHeading.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false, 6, 1));
+        touchSpeed = touchSpinner(touchSettings, "Touch swipe speed (1–5)", 1, 5, 0,
+                                  CogToolPref.TOUCH_SWIPE_SPEED.getInt());
+        touchSwipeWidth = touchSpinner(touchSettings, "Swipe target width (px)", 1, 100000, 0,
+                                       CogToolPref.TOUCH_SWIPE_WIDTH.getInt());
+        touchPpi = touchSpinner(touchSettings, "Touch display (ppi)", 1, 10000, 0,
+                                CogToolPref.TOUCH_PPI.getInt());
+        touchHeight = touchSpinner(touchSettings, "Finger height (in)", 1, 1000, 2,
+                                   (int) Math.round(100 * CogToolPref.TOUCH_FINGER_HEIGHT.getDouble()));
+        touchThumbWidth = touchSpinner(touchSettings, "Thumb width (in)", 1, 1000, 2,
+                                       (int) Math.round(100 * CogToolPref.TOUCH_THUMB_WIDTH.getDouble()));
+        touchSpacing = touchSpinner(touchSettings, "Finger spacing (in)", 1, 1000, 2,
+                                    (int) Math.round(100 * CogToolPref.TOUCH_FINGER_SPACING.getDouble()));
+        touchRotationWidth = touchSpinner(touchSettings, "Rotation tolerance (degrees)", 1, 36000, 2,
+                                          (int) Math.round(100 * CogToolPref.TOUCH_ROTATION_WIDTH.getDouble()));
+
         cteSuppressNoiseCheckbox = new Button(dialog, SWT.CHECK);
         cteSuppressNoiseCheckbox.setText(L10N.get("PREFDG.CTE_SUPPRESS_NOISE",
                                                   "Suppress noise in CogTool Explorer"));
@@ -599,7 +626,13 @@ public class ResearchDialog extends WindowUtil.SimpleDialog
         actrDATUnitsLabel.setLayoutData(fd);
         
         fd = new FormData();
-        fd.top = new FormAttachment(actrDATEntry.getOuter(), 18);
+        fd.top = new FormAttachment(actrDATEntry.getOuter(), 12);
+        fd.left = new FormAttachment(alternativeParametersCheckbox, 0, SWT.LEFT);
+        fd.right = new FormAttachment(100, -10);
+        touchSettings.setLayoutData(fd);
+
+        fd = new FormData();
+        fd.top = new FormAttachment(touchSettings, 12);
         fd.left = new FormAttachment(alternativeParametersCheckbox, 0, SWT.LEFT);
         cteSuppressNoiseCheckbox.setLayoutData(fd);
         
@@ -661,6 +694,19 @@ public class ResearchDialog extends WindowUtil.SimpleDialog
         convertBrowseButton.setLayoutData(fd);
     }
 
+    private static Spinner touchSpinner(Composite parent, String label, int minimum,
+                                        int maximum, int digits, int selection)
+    {
+        Label text = new Label(parent, SWT.NONE);
+        text.setText(label + ":");
+        Spinner spinner = new Spinner(parent, SWT.BORDER);
+        spinner.setMinimum(minimum);
+        spinner.setMaximum(maximum);
+        spinner.setDigits(digits);
+        spinner.setSelection(selection);
+        return spinner;
+    }
+
     protected void updateEnabled() {
         boolean resrch = allowResearchCmds.getSelection();
         boolean alt = alternativeParametersCheckbox.getSelection();
@@ -678,6 +724,9 @@ public class ResearchDialog extends WindowUtil.SimpleDialog
         motorInitiationEntry.getOuter().setEnabled(resrch && alt);
         peckFittsCoeffEntry.getOuter().setEnabled(resrch && alt);
         actrDATEntry.getOuter().setEnabled(resrch && alt);
+        for (org.eclipse.swt.widgets.Control control : touchSettings.getChildren()) {
+            control.setEnabled(resrch && alt);
+        }
         pmiGSizeEntry.getOuter().setEnabled(resrch);
         cteSuppressNoiseCheckbox.setEnabled(resrch);
         cteSuppressNoninteractiveCheckbox.setEnabled(resrch);
@@ -734,6 +783,13 @@ public class ResearchDialog extends WindowUtil.SimpleDialog
         if (CogToolPref.ACTR_DAT.setInt(actrDATEntry.getValue())) {
             changed.add(CogToolPref.ACTR_DAT);
         }
+        if (CogToolPref.TOUCH_SWIPE_SPEED.setInt(touchSpeed.getSelection())) changed.add(CogToolPref.TOUCH_SWIPE_SPEED);
+        if (CogToolPref.TOUCH_SWIPE_WIDTH.setInt(touchSwipeWidth.getSelection())) changed.add(CogToolPref.TOUCH_SWIPE_WIDTH);
+        if (CogToolPref.TOUCH_PPI.setInt(touchPpi.getSelection())) changed.add(CogToolPref.TOUCH_PPI);
+        if (CogToolPref.TOUCH_FINGER_HEIGHT.setDouble(touchHeight.getSelection() / 100.0)) changed.add(CogToolPref.TOUCH_FINGER_HEIGHT);
+        if (CogToolPref.TOUCH_THUMB_WIDTH.setDouble(touchThumbWidth.getSelection() / 100.0)) changed.add(CogToolPref.TOUCH_THUMB_WIDTH);
+        if (CogToolPref.TOUCH_FINGER_SPACING.setDouble(touchSpacing.getSelection() / 100.0)) changed.add(CogToolPref.TOUCH_FINGER_SPACING);
+        if (CogToolPref.TOUCH_ROTATION_WIDTH.setDouble(touchRotationWidth.getSelection() / 100.0)) changed.add(CogToolPref.TOUCH_ROTATION_WIDTH);
         if (CogToolPref.CTE_SUPPRESS_NOISE.setBoolean(cteSuppressNoiseCheckbox.getSelection())) {
             changed.add(CogToolPref.CTE_SUPPRESS_NOISE);
         }
@@ -781,6 +837,13 @@ public class ResearchDialog extends WindowUtil.SimpleDialog
         motorInitiationEntry.setValue(CogToolPref.MOTOR_INITIATION.getIntDefault());
         peckFittsCoeffEntry.setValue(CogToolPref.PECK_FITTS_COEFF.getIntDefault());
         actrDATEntry.setValue(CogToolPref.ACTR_DAT.getIntDefault());
+        touchSpeed.setSelection(CogToolPref.TOUCH_SWIPE_SPEED.getIntDefault());
+        touchSwipeWidth.setSelection(CogToolPref.TOUCH_SWIPE_WIDTH.getIntDefault());
+        touchPpi.setSelection(CogToolPref.TOUCH_PPI.getIntDefault());
+        touchHeight.setSelection((int) Math.round(100 * CogToolPref.TOUCH_FINGER_HEIGHT.getDoubleDefault()));
+        touchThumbWidth.setSelection((int) Math.round(100 * CogToolPref.TOUCH_THUMB_WIDTH.getDoubleDefault()));
+        touchSpacing.setSelection((int) Math.round(100 * CogToolPref.TOUCH_FINGER_SPACING.getDoubleDefault()));
+        touchRotationWidth.setSelection((int) Math.round(100 * CogToolPref.TOUCH_ROTATION_WIDTH.getDoubleDefault()));
         cteSuppressNoiseCheckbox.setSelection(CogToolPref.CTE_SUPPRESS_NOISE.getBooleanDefault());
         cteSuppressNoninteractiveCheckbox.setSelection(CogToolPref.CTE_SUPPRESS_NONINTERACTIVE.getBooleanDefault());
         cteBackButtonSemantics.select(CogToolPref.CTE_BACK_BUTTON_SEMANTICS.getIntDefault());

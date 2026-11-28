@@ -1,9 +1,11 @@
 # ACT-Touch compatibility investigation
 
-The gesture editor and project format can represent ACT-Touch gestures, but
-CogTool does not yet predict them. The scripts in this directory probe the
-separate ACT-R compatibility and timing pieces; they do not exercise complete
-CogTool predictions.
+CogTool can predict ACT-Touch gesture demonstrations through an ACT-R 6
+compatibility implementation. The probes described below verify separate
+compatibility and timing pieces; `TouchPredictionSmoke.java` also exercises
+generated CogTool models and the prediction pipeline. See
+[ACT-Touch prediction details](../docs/help/act-touch-prediction.md) for the model
+assumptions and current restrictions.
 
 ## Source and runtime
 
@@ -51,14 +53,12 @@ matching motor defaults. The probe also checks that swipe speed, pinch width,
 and rotation angle affect timing in the expected directions. Timing after
 preparation is only part of a task prediction.
 
-The helpers are not loaded into generated models. They do not install an
-ACT-Touch device, track finger positions or contacts, schedule events, or
-connect gestures to frame transitions. They must not be used as evidence that
-prediction is available. In particular, the existing cognitive generator
-handles a gesture as a conventional tap and may insert mouse-homing steps;
-this needs to be reconciled with separate touch-hand positions before enabling
-predictions. The touch-specific global parameters also still need integration
-with CogTool's research controls.
+Generated gesture models load the helpers and `cogtool-act-touch-motor.lisp`,
+which adds motor requests, virtual touch-hand positions and contacts, and
+scheduled frame transitions. This is a compatibility implementation of the
+selected modern timing behavior, not a load of the modern ACT-R 7 module.
+The end-to-end smoke test exercises the pipeline, but the timing comparisons
+above are not empirical validation of complete human task predictions.
 
 ## What the probe does and does not establish
 
@@ -82,17 +82,12 @@ after preparation than the smaller one. These reference timings are not CogTool
 task predictions, and are not directly comparable to revision 13 timings
 because the runtime and motor calculations differ.
 
-The original revision 13 request handler for move-hand-touch expects a newer
-`verify-single-explicit-value` signature than CogTool's bundled version. Its
-movement and device assumptions must also be reconciled with CogTool's
-existing screen coordinates and cursor-based touch support. Revision 13's
-timing and behavior are not interchangeable with the modern ACT-Touch version:
-the latter adds, among other changes, configurable swipe speed and different
-gesture calculations. A production implementation needs explicit choices for
-those semantics, parameter validation, a device adapter, integration with
-CogTool's action and script models, correct touch-hand state, research
-controls, and end-to-end prediction regression tests. The editor, persistence, and XML interchange for gesture
-actions are already present.
+The revision 13 request handler for move-hand-touch expects a newer
+`verify-single-explicit-value` signature than CogTool's bundled version.
+The production adapter uses the older API and its own touch-hand state. Revision
+13's timing is not interchangeable with modern ACT-Touch: the latter adds
+configurable swipe speed and different gesture calculations. The integrated
+implementation has deliberate limits described in the prediction details.
 
 ## El Batran and Dunlop's touch KLM measurements
 
