@@ -1,9 +1,9 @@
 # ACT-Touch compatibility investigation
 
-This directory contains an **experimental test**, not an implementation of
-multitouch gestures in CogTool. The application does not load these files.
-They cannot be used to create transitions, demonstrate gestures, or predict
-task times.
+The gesture editor and project format can represent ACT-Touch gestures, but
+CogTool does not yet predict them. The scripts in this directory probe the
+separate ACT-R compatibility and timing pieces; they do not exercise complete
+CogTool predictions.
 
 ## Source and runtime
 
@@ -39,6 +39,27 @@ a pinch, and a rotate. It also checks selected callback parameters. A successful
 run prints a `RESULT` list and exits with status zero. Revision 13 redefines
 the existing `AIF` macro, so CLISP emits a redefinition warning.
 
+## Modern timing calculations in ACT-R 6
+
+`java/edu/cmu/cs/hcii/cogtool/resources/cogtool-act-touch-timing.lisp` contains
+a preliminary port of the modern module's tap, release, swipe, pinch, and
+rotation timing calculations. Run `sh tests/act-touch-timing-probe.sh` to
+exercise them with CogTool's bundled ACT-R image. For the two rotations in the
+ACT-R 7 reference demo, its calculated finish times agree within 2 ms with
+the demo's trace after preparation, with timing noise disabled and
+matching motor defaults. The probe also checks that swipe speed, pinch width,
+and rotation angle affect timing in the expected directions. Timing after
+preparation is only part of a task prediction.
+
+The helpers are not loaded into generated models. They do not install an
+ACT-Touch device, track finger positions or contacts, schedule events, or
+connect gestures to frame transitions. They must not be used as evidence that
+prediction is available. In particular, the existing cognitive generator
+handles a gesture as a conventional tap and may insert mouse-homing steps;
+this needs to be reconciled with separate touch-hand positions before enabling
+predictions. The touch-specific global parameters also still need integration
+with CogTool's research controls.
+
 ## What the probe does and does not establish
 
 The adapter translates the six explicit manual requests tested here into the
@@ -69,8 +90,9 @@ timing and behavior are not interchangeable with the modern ACT-Touch version:
 the latter adds, among other changes, configurable swipe speed and different
 gesture calculations. A production implementation needs explicit choices for
 those semantics, parameter validation, a device adapter, integration with
-CogTool's action and script models, persistence and XML interchange, editor
-and demonstration controls, and end-to-end prediction regression tests.
+CogTool's action and script models, correct touch-hand state, research
+controls, and end-to-end prediction regression tests. The editor, persistence, and XML interchange for gesture
+actions are already present.
 
 ## El Batran and Dunlop's touch KLM measurements
 
