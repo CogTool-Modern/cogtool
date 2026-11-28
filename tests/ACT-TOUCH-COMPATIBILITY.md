@@ -60,6 +60,57 @@ selected modern timing behavior, not a load of the modern ACT-R 7 module.
 The end-to-end smoke test exercises the pipeline, but the timing comparisons
 above are not empirical validation of complete human task predictions.
 
+## Comparing gesture operators with an installed ACT-R 7
+
+Run the comparison from the repository root:
+
+```sh
+python3 tests/act-touch-compare.py
+```
+
+It requires Python 3, SBCL, an ACT-R 7 installation with `extras/act-touch`,
+and a compatible CogTool CLISP executable and ACT-R 6 image. It defaults to
+`/Applications/actr7.x`, `sbcl`, and the bundled Apple Silicon CLISP and
+image. Set `ACTR7_SOURCE`, `SBCL`, `COGTOOL_CLISP`, or `COGTOOL_ACTR_IMAGE`
+to override those paths. The ACT-R 7 installation is copied to a temporary
+directory so that loading it does not write compiled files to the installation.
+
+The test runs the same sequence of actual motor requests in each runtime with
+random timing disabled and the default touch and motor parameters. It checks
+that every request produced a device callback. It reports preparation,
+execution, and finish durations in seconds; execution and finish are measured
+from the end of preparation. Add preparation and finish to obtain the motor
+operator duration through completion. These are consecutive requests, so the
+preparation of an operator can depend on the preceding operator. Execution is
+when the gesture output is delivered; the motor can remain busy afterward.
+The sequence uses the right index finger, and includes:
+
+| Case | Parameters |
+| --- | --- |
+| Tap, hold, release | Release follows hold on the same finger |
+| Swipe slow, fast | Two fingers, 500 px, direction 0, speeds 1 and 5 |
+| Pinch in, out | 100 to 20 px, then 20 to 500 px |
+| Rotate | 0.785, then -1.57 radians |
+| Index-thumb | 100 px at direction 0; ACT-R 7 only |
+
+The separate index-thumb movement is not implemented as a CogTool gesture,
+so the table reports its ACT-R 7 timing without a comparison. A drag is a
+hold, a `move-hand-touch`, and a release; the timing of the hand movement,
+hand-to-touch, visual targeting, and complete CogTool predictions are outside
+this gesture-operator comparison. Those depend on positions, target geometry,
+contact state, and additional settings. The test does not claim to validate
+human movement times, all parameter combinations, or other ACT-R versions.
+
+The test exits nonzero if a callback is missing or any corresponding timing
+differs by more than 2 ms. With the local ACT-R 7 installation used for this
+investigation, execution and finish agree within 0.1 ms, but the test currently
+**fails** on preparation: the second swipe takes 50 ms more in CogTool, while
+the second rotation takes 50 ms less. ACT-Touch inherits ACT-R's
+`hfrt-movement` feature comparison, whereas CogTool compares its gesture
+parameter slots; changing swipe speed or rotation consequently has different
+preparation costs. The comparison makes these differences visible rather than
+asserting that the implementations are identical.
+
 ## What the probe does and does not establish
 
 The adapter translates the six explicit manual requests tested here into the
