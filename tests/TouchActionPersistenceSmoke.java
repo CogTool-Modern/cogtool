@@ -16,6 +16,14 @@ import edu.cmu.cs.hcii.cogtool.util.ObjectSaver;
 public class TouchActionPersistenceSmoke {
     public static void main(String[] args) throws Exception {
         CogToolSerialization init = CogToolSerialization.ONLY;
+        if (!TapPressType.Tap.toString().equals("Stylus Tap") ||
+            !new TapAction(TapPressType.Tap).getLocalizedString().equals("Stylus Tap")) {
+            throw new AssertionError("Legacy tap is not labeled Stylus Tap");
+        }
+        if (!new TapAction(TouchGesture.tap(TouchGesture.Kind.TAP, Hand.RIGHT, Finger.INDEX))
+                .getLocalizedString().startsWith("Finger ")) {
+            throw new AssertionError("Finger gesture is not labeled distinctly");
+        }
         TapAction original = new TapAction(TouchGesture.swipe(Hand.RIGHT, Finger.INDEX, 2, 75, 0, 0));
         TapAction different = new TapAction(TouchGesture.swipe(Hand.RIGHT, Finger.INDEX, 3, 75, 0, 0));
         if (original.equals(different)) throw new AssertionError("Distinct gestures collapsed");

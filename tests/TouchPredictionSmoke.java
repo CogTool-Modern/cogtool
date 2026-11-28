@@ -54,6 +54,11 @@ public class TouchPredictionSmoke {
     }
 
     private static Run runActions(Map<String, Object> parameters, AAction... actions) throws Exception {
+        return runActionsWithStart(parameters, false, false, actions);
+    }
+
+    private static Run runActionsWithStart(Map<String, Object> parameters, boolean keyboardStart,
+                                           boolean leftStylus, AAction... actions) throws Exception {
         Set<DeviceType> devices = new HashSet<DeviceType>();
         devices.add(DeviceType.Touchscreen);
         Design design = new Design("touch", devices);
@@ -65,6 +70,8 @@ public class TouchPredictionSmoke {
         Task task = new Task("touch task");
         TaskApplication application = new TaskApplication(task, design);
         Demonstration demo = application.getDemonstration();
+        if (leftStylus) demo.setMouseHand(HandLocation.LEFT_HAND);
+        if (keyboardStart) demo.getInitialState().setHandLocation(HandLocation.RIGHT_HAND, HandLocation.OnKeyboard);
         demo.setStartFrame(frames[0]);
         demo.setStartFrameChosen(true);
         List<AScriptStep> demoSteps = new ArrayList<AScriptStep>();
@@ -108,6 +115,28 @@ public class TouchPredictionSmoke {
             Matcher stopped = Pattern.compile("(?m)^\\s*([0-9.]+)\\s+------+\\s+Stopped because no events left to process").matcher(result.trace);
             result.elapsed = stopped.find() ? Double.parseDouble(stopped.group(1)) : -1;
             return result;
+        } finally {
+            model.delete();
+            output.delete();
+        }
+    }
+
+    private static double runLegacyTrace(String source) throws Exception {
+        File model = File.createTempFile("cogtool-legacy-test-", ".lisp");
+        File output = File.createTempFile("cogtool-legacy-trace-", ".log");
+        try {
+            Files.write(model.toPath(), source.getBytes(StandardCharsets.US_ASCII));
+            File root = new File(System.getProperty("user.dir"));
+            Process process = new ProcessBuilder(new File(root, "clisp-mac-arm64/lisp.run").getPath(),
+                "-M", new File(root, "clisp-mac-arm64/actr6.mem").getPath(), "-q", "-norc",
+                "-on-error", "exit", "-i", model.getPath()).redirectErrorStream(true)
+                .redirectOutput(output).start();
+            process.getOutputStream().close();
+            check(process.waitFor() == 0, "Original tap model failed");
+            String trace = new String(Files.readAllBytes(output.toPath()), StandardCharsets.UTF_8);
+            Matcher stopped = Pattern.compile("(?m)^\\s*([0-9.]+)\\s+------+\\s+Stopped because no events left to process").matcher(trace);
+            check(stopped.find(), "Original tap model did not finish");
+            return Double.parseDouble(stopped.group(1));
         } finally {
             model.delete();
             output.delete();
@@ -186,14 +215,78 @@ public class TouchPredictionSmoke {
         check(legacy.exitCode == 0 && legacy.elapsed >= 0 &&
               legacy.trace.contains("TRANSITION-TO \"Frame1\"") &&
               !legacy.model.contains("(defun cogtouch-reset"), "Legacy touch prediction changed");
-        boolean mixedRejected = false;
+        String oldLegacyModel = legacy.model.replace(":use-finger 'stylus", ":use-finger t");
+        check(!oldLegacyModel.equals(legacy.model), "Stylus trace marker was not generated");
+        check(Math.abs(legacy.elapsed - runLegacyTrace(oldLegacyModel)) < 0.001,
+              "Relabeling stylus tap changed the legacy prediction time");
+        Run both = runActions(null, new TapAction(TapPressType.Tap),
+            new TapAction(TouchGesture.swipe(r, i, 2, 150, 0, 3)),
+            new TapAction(TapPressType.Tap));
+        check(both.exitCode == 0 && both.elapsed >= 0 &&
+              both.trace.contains("TRANSITION-TO \"Frame3\"") &&
+              both.trace.contains("CT-HAND-TO-TOUCH RIGHT") &&
+              both.trace.contains("HAND-TO-MOUSE"), "Same-hand stylus/finger task failed: " + both.trace);
+        boolean touchHome = false, stylusHome = false, stylusMove = false, stylusClick = false;
+        for (ResultStep result : both.steps) {
+            if (result.operation.equals("Hand to Touch") && result.duration > 0) touchHome = true;
+            if (result.operation.startsWith("Move Stylus to ")) stylusMove = true;
+            if (result.operation.equals("Stylus Tap")) stylusClick = true;
+            if (result.operation.equals("Hand to Stylus") && result.duration > 0) stylusHome = true;
+        }
+        check(touchHome && stylusHome && stylusMove && stylusClick,
+              "Hand switching or stylus actions missing from timeline");
+        APredictionResult mixedPrediction = new ACTRPredictionAlgo().prepareComputation(both.script).compute().completeWork();
+        check(mixedPrediction.getResultState() == APredictionResult.IS_COMPUTED &&
+              Math.abs(((TimePredictionResult) mixedPrediction).getTaskTime() - both.elapsed) < 0.001,
+              "Mixed task did not complete in the CogTool prediction pipeline");
+        Run multiTap = runActions(null, new TapAction(TapPressType.DoubleTap),
+            new TapAction(TouchGesture.swipe(r, i, 2, 150, 0, 3)),
+            new TapAction(TapPressType.TripleTap));
+        check(multiTap.exitCode == 0 && multiTap.elapsed >= 0 &&
+              multiTap.trace.contains("TRANSITION-TO \"Frame3\""),
+              "Multi-tap stylus/finger task failed: " + multiTap.trace);
+        Run reverse = runActionsWithStart(null, true, false,
+            new TapAction(TouchGesture.swipe(r, i, 2, 150, 0, 3)), new TapAction(TapPressType.Tap));
+        check(reverse.exitCode == 0 && reverse.elapsed >= 0 &&
+              reverse.trace.contains("TRANSITION-TO \"Frame2\"") &&
+              reverse.trace.contains("CT-HAND-TO-TOUCH RIGHT") && reverse.trace.contains("HAND-TO-MOUSE"),
+              "Finger-then-stylus with initial keyboard hand failed: " + reverse.trace);
+        boolean leftHandRejected = false;
         try {
-            runActions(null, new TapAction(TouchGesture.tap(TouchGesture.Kind.TAP, l, i)),
+            runActionsWithStart(null, false, true, new TapAction(TapPressType.Tap),
+                new TapAction(TouchGesture.swipe(r, i, 2, 150, 0, 3)));
+        } catch (IPredictionAlgo.ComputationException expected) {
+            leftHandRejected = expected.getMessage().contains("right hand");
+        }
+        check(leftHandRejected, "Unsupported left-hand stylus was accepted");
+        Run opposite = runActions(null, new TapAction(TapPressType.Tap),
+            new TapAction(TouchGesture.swipe(l, i, 2, 150, 0, 3)), new TapAction(TapPressType.Tap));
+        check(opposite.exitCode == 0 && opposite.elapsed >= 0 &&
+              opposite.trace.contains("TRANSITION-TO \"Frame3\"") &&
+              !opposite.trace.contains("CT-HAND-TO-TOUCH RIGHT"), "Opposite hands should not switch: " + opposite.trace);
+        Run leftHeld = runActions(null,
+            new TapAction(TouchGesture.tap(TouchGesture.Kind.TAP_HOLD, l, i)),
+            new TapAction(TapPressType.Tap),
+            new TapAction(TouchGesture.tap(TouchGesture.Kind.TAP_RELEASE, l, i)));
+        check(leftHeld.exitCode == 0 && leftHeld.elapsed >= 0 &&
+              leftHeld.trace.contains("TRANSITION-TO \"Frame3\""),
+              "Stylus should work while the opposite hand holds the screen");
+        boolean contactRejected = false;
+        try {
+            runActions(null, new TapAction(TouchGesture.tap(TouchGesture.Kind.TAP_HOLD, r, i)),
                        new TapAction(TapPressType.Tap));
         } catch (IPredictionAlgo.ComputationException expected) {
-            mixedRejected = expected.getMessage().contains("cannot yet be predicted");
+            contactRejected = expected.getMessage().contains("Release the right-hand fingers");
         }
-        check(mixedRejected, "Mixed legacy and ACT-Touch actions were accepted");
+        check(contactRejected, "Stylus was accepted while right-hand finger was held");
+        boolean unsupportedRejected = false;
+        try {
+            runActions(null, new TapAction(TouchGesture.tap(TouchGesture.Kind.TAP, l, i)),
+                       new TapAction(TapPressType.Down));
+        } catch (IPredictionAlgo.ComputationException expected) {
+            unsupportedRejected = expected.getMessage().contains("cannot yet be predicted");
+        }
+        check(unsupportedRejected, "Unsupported stylus-down action was accepted");
         boolean rejected = false;
         try {
             run(TouchGesture.tap(TouchGesture.Kind.TAP_RELEASE, l, m));

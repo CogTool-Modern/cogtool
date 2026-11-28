@@ -29,7 +29,7 @@ final class TouchGestureDialog
     TouchGesture open(Shell parent, TouchGesture initial)
     {
         Shell shell = new Shell(parent, SWT.DIALOG_TRIM | SWT.APPLICATION_MODAL);
-        shell.setText("Touch gesture");
+        shell.setText("Finger gesture");
         shell.setLayout(new GridLayout(2, false));
         Combo kind = combo(shell, "Gesture", new String[] {
             "Tap", "Tap and hold", "Release", "Swipe", "Pinch / spread", "Rotate" });

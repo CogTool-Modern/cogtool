@@ -631,6 +631,11 @@ public class ACTRPredictionAlgo extends APredictionAlgo
     private static void validateTouchSequence(Script script)
     {
         if (script == null || !hasTouchGestures(script)) return;
+        boolean mixedStylus = hasStylusTap(script);
+        if (mixedStylus && script.getDemonstration().getMouseHand() != HandLocation.RIGHT_HAND) {
+            throw new ComputationException("Mixed stylus and finger predictions currently require " +
+                                           "the stylus to use the right hand.");
+        }
         EnumMap<TouchGesture.Hand, EnumSet<TouchGesture.Finger>> held =
             new EnumMap<TouchGesture.Hand, EnumSet<TouchGesture.Finger>>(TouchGesture.Hand.class);
         for (TouchGesture.Hand hand : TouchGesture.Hand.values()) {
@@ -640,10 +645,21 @@ public class ACTRPredictionAlgo extends APredictionAlgo
             AScriptStep step = state.getScriptStep();
             AAction action = step.getStepAction();
             AAction ownerAction = step.getOwner() == null ? null : step.getOwner().getStepAction();
-            if (isOtherManualAction(action) || isOtherManualAction(ownerAction)) {
-                throw new ComputationException("A demonstration combining ACT-Touch gestures with " +
-                    "keyboard, mouse, or legacy touch actions cannot yet be predicted. " +
+            boolean stylusHome = action instanceof HomeAction && isStylusTap(ownerAction) &&
+                                 ((HomeAction) action).getHomeTarget() == HandLocation.OnMouse;
+            if ((!stylusHome && isOtherManualAction(action)) || isOtherManualAction(ownerAction)) {
+                throw new ComputationException("A demonstration combining finger gestures with " +
+                    "keyboard, mouse, or stylus down/up/hover actions cannot yet be predicted. " +
                     "Regenerate older gesture scripts to remove previously generated mouse-homing steps.");
+            }
+            if (isStylusTap(action)) {
+                if (ownerAction instanceof TapAction && ((TapAction) ownerAction).getGesture() != null) {
+                    throw new ComputationException("An automatically generated stylus action cannot be " +
+                                                   "combined with a finger gesture; model it explicitly.");
+                }
+                if (!held.get(TouchGesture.Hand.RIGHT).isEmpty()) {
+                    throw new ComputationException("Release the right-hand fingers before using the stylus.");
+                }
             }
             if (!(action instanceof TapAction)) continue;
             TouchGesture gesture = ((TapAction) action).getGesture();
@@ -681,7 +697,25 @@ public class ACTRPredictionAlgo extends APredictionAlgo
         return action instanceof KeyAction || action instanceof GraffitiAction ||
                action instanceof ButtonAction || action instanceof MoveMouseAction ||
                action instanceof MouseHoverAction || action instanceof HomeAction ||
-               (action instanceof TapAction && ((TapAction) action).getGesture() == null);
+               (action instanceof TapAction && ((TapAction) action).getGesture() == null &&
+                !isStylusTap(action));
+    }
+
+    private static boolean isStylusTap(AAction action)
+    {
+        return action instanceof TapAction && ((TapAction) action).getGesture() == null &&
+               (((TapAction) action).getTapPressType() == TapPressType.Tap ||
+                ((TapAction) action).getTapPressType() == TapPressType.DoubleTap ||
+                ((TapAction) action).getTapPressType() == TapPressType.TripleTap);
+    }
+
+    private static boolean hasStylusTap(Script script)
+    {
+        if (script == null) return false;
+        for (DefaultModelGeneratorState state : script.getStepStates()) {
+            if (isStylusTap(state.getScriptStep().getStepAction())) return true;
+        }
+        return false;
     }
 
     private static boolean hasTouchGestures(Script script)
@@ -1559,6 +1593,8 @@ public class ACTRPredictionAlgo extends APredictionAlgo
     protected static class ACTR6ScriptStepWriter extends ScriptStepWriter
     {
         protected boolean mouseHand;
+        protected final boolean mixedStylus;
+        protected boolean rightHandAtTouch = false;
 
         public ACTR6ScriptStepWriter(Script s,
                                      PrintWriter outWriter,
@@ -1566,6 +1602,7 @@ public class ACTRPredictionAlgo extends APredictionAlgo
         {
             super(s, outWriter);
             mouseHand = mHand;
+            mixedStylus = hasTouchGestures(s) && hasStylusTap(s);
         }
 
         protected static final Pattern NEEDS_ESCAPE =
@@ -2318,6 +2355,10 @@ public class ACTRPredictionAlgo extends APredictionAlgo
             }
             else if (type.equals(ActionType.Home)) {
                 HomeAction homeAction = (HomeAction) action;
+                boolean homeForStylus = mixedStylus && step.getOwner() != null &&
+                    isStylusTap(step.getOwner().getStepAction()) &&
+                    homeAction.getHomeTarget() == HandLocation.OnMouse;
+                if (homeForStylus) rightHandAtTouch = false;
 
                 if (homeAction.getHomeTarget() == HandLocation.OnKeyboard) {
                     startVisit(step, "HOME-KEYBOARD");
@@ -2343,6 +2384,7 @@ public class ACTRPredictionAlgo extends APredictionAlgo
                    startVisit(step, "HOME-MOUSE");
 
                     addProperty(":target", "'mouse");
+                    if (homeForStylus) addProperty(":use-stylus", "t");
                     emitProduction(step,
                                    false,
                                    "(p move-hand-%c\n" +
@@ -2357,12 +2399,16 @@ public class ACTRPredictionAlgo extends APredictionAlgo
                                         "    isa hand-to-mouse\n" +
                                         "  =goal>\n" +
                                         "    state %1S)");
+                    if (homeForStylus) waitForTouchMotor(step, "stylus-home");
                 }
             }
             else if (type.equals(ActionType.Tap)) {
                 if (((TapAction) action).getTapPressType() == TapPressType.Gesture) {
                     touchGesture(step, source, ((TapAction) action).getGesture());
                     return;
+                }
+                if (mixedStylus && isStylusTap(action) && rightHandAtTouch) {
+                    moveHandToStylus(step);
                 }
                 TapPressType pt = ((TapAction) action).getTapPressType();
                 int times = 1;
@@ -2435,6 +2481,48 @@ public class ACTRPredictionAlgo extends APredictionAlgo
             }
         }
 
+        private void waitForTouchMotor(AScriptStep step, String label)
+        {
+            emitProduction(step, false,
+                "(p *wait-" + label + "-%c\n" +
+                "  =goal> isa klm state %s\n" +
+                "  ?manual> state free\n" +
+                "==>\n" +
+                "  !eval! %p\n" +
+                "  =goal> state %1S)\n" +
+                "(spp *wait-" + label + "-%c :at 0.0)");
+        }
+
+        private void moveHandToTouch(AScriptStep step)
+        {
+            emitProduction(step, false,
+                "(p hand-to-touch-%c\n" +
+                "  =goal> isa klm state %s\n" +
+                "  ?manual> state free\n" +
+                "  ?frame> name %f status visible\n" +
+                "==>\n" +
+                "  !eval! %p\n" +
+                "  +manual> isa ct-hand-to-touch hand right\n" +
+                "  =goal> state %1S)");
+            rightHandAtTouch = true;
+        }
+
+        private void moveHandToStylus(AScriptStep step)
+        {
+            addProperty(":use-stylus", "t");
+            emitProduction(step, false,
+                "(p hand-to-stylus-%c\n" +
+                "  =goal> isa klm state %s\n" +
+                "  ?manual> state free\n" +
+                "  ?frame> name %f status visible\n" +
+                "==>\n" +
+                "  !eval! %p\n" +
+                "  +manual> isa hand-to-mouse\n" +
+                "  =goal> state %1S)");
+            waitForTouchMotor(step, "stylus-home");
+            rightHandAtTouch = false;
+        }
+
         /** Emit a separate touch-hand move and gesture, with the transition
          * delivered by the gesture's motor event rather than by the move. */
         protected void touchGesture(AScriptStep step, TransitionSource source,
@@ -2443,6 +2531,9 @@ public class ACTRPredictionAlgo extends APredictionAlgo
             startVisit(step, "TOUCH-GESTURE");
             String hand = gesture.hand.name().toLowerCase(Locale.ROOT);
             String finger = gesture.finger.name().toLowerCase(Locale.ROOT);
+            if (mixedStylus && gesture.hand == TouchGesture.Hand.RIGHT && !rightHandAtTouch) {
+                moveHandToTouch(step);
+            }
             if (gesture.kind != TouchGesture.Kind.TAP_RELEASE) {
                 String target = safeGlobalName(source);
                 emitProduction(step, false,
@@ -2514,6 +2605,9 @@ public class ACTRPredictionAlgo extends APredictionAlgo
         @Override
         public void visit(TapScriptStep step)
         {
+            if (mixedStylus && isStylusTap(step.getAction()) && rightHandAtTouch) {
+                moveHandToStylus(step);
+            }
             TapPressType tpt =
                 ((TapAction) step.getAction()).getTapPressType();
             int tapCount = 1;
@@ -2563,7 +2657,7 @@ public class ACTRPredictionAlgo extends APredictionAlgo
                                     "(spp find-location-%c :u -1.0)",
                                 target);
 
-                addProperty(":use-finger", "t");
+                addProperty(":use-finger", "'stylus");
                 emitProduction(step,
                                false,
                                "(p move-finger-%c\n" +
@@ -2616,7 +2710,7 @@ public class ACTRPredictionAlgo extends APredictionAlgo
                 if (target != null) {
                     addProperty(":target", target);
                 }
-                addProperty(":use-finger", "t");
+                addProperty(":use-finger", "'stylus");
                 emitProduction(step,
                                false,
                                "(p prepare-tap-%c\n" +
@@ -2640,7 +2734,7 @@ public class ACTRPredictionAlgo extends APredictionAlgo
                 if (target != null) {
                     addProperty(":target", target);
                 }
-                addProperty(":use-finger", "t");
+                addProperty(":use-finger", "'stylus");
                 emitProduction(step,
                                (count == 1),
                                "(p tap-%c\n" +

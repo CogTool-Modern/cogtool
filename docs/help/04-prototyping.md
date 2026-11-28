@@ -2689,12 +2689,17 @@ by the Transition's end) to the next Frame ("Map1").
 -   Examine the Transition Properties pane to make sure it is the
     Transition you intended. Here, we are prototyping a Palm Tungsten-5,
     with a touchscreen, so the Type Touch is appropriate for a Button
-    Widget. The Action is Tap (it could be double-tap, triple-tap,
-    etc.). Other types of Transitions, e.g., using a mouse, have other
+    Widget. The illustration shows the original Tap action, now labeled
+    Stylus Tap (with double- and triple-tap variants). Other types of Transitions, e.g., using a mouse, have other
     options in their properties pane.
 
-For a touchscreen transition, the **Touch gesture** action opens additional
-ACT-Touch gesture settings through **Configure...**. You can specify a tap,
+For a touchscreen transition, the original **Tap** action is labeled
+**Stylus Tap**. Its double tap, triple tap, down, up, and hover variants are
+also labeled as stylus actions. Existing projects retain their saved actions
+and prediction behavior; the new labels do not convert them to finger gestures.
+
+The **Finger gesture** action opens additional ACT-Touch settings through
+**Configure...**, with a finger tap selected initially. You can specify a tap,
 tap and hold, release, swipe, pinch or spread, or rotation, along with the
 hand and finger. Swipe settings include the number of consecutive fingers,
 distance in pixels, direction in radians, and speed; **Model default** leaves
@@ -2705,17 +2710,21 @@ Settings are saved with the transition and included in CogTool XML exports.
 
 CogTool can predict demonstrations made with these gestures. A release must
 follow a hold of the same finger and hand. CogTool rejects a gesture that uses
-a finger already held down. For now, a demonstration containing these
-ACT-Touch gestures cannot also contain keyboard, mouse, or the older touchscreen
-actions; separate touch-hand and keyboard/mouse hand movements are not yet
-integrated. An older gesture script may need to be regenerated to remove an
-automatically inserted mouse-home action before it can be predicted.
+a finger already held down. A demonstration can combine finger gestures and
+**Stylus Tap**, **Stylus Double Tap**, or **Stylus Triple Tap**. The current
+mixed model uses the right hand for the stylus. It models a hand movement when
+that hand switches between stylus and finger input, but does not include a
+separate cost for putting down or picking up the stylus. It cannot yet combine
+finger gestures with keyboard, mouse, or stylus down/up/hover actions. An older
+gesture script may need to be regenerated to remove an automatically inserted
+mouse-home action before it can be predicted.
 
 The touch model settings are available under **Research Commands** when
 **Use alternative ACT-R parameters** is enabled. See
 [ACT-Touch prediction details](act-touch-prediction.html) for the defaults,
 assumptions, and validation. HTML prototype export does not implement the new
-gestures. Existing tap and stylus actions retain their previous behavior.
+gestures. Existing stylus actions retain their previous prediction behavior
+when used without finger gestures.
 
 Transitions can also be drawn to a nonexistent Frame by dragging to an
 area of the

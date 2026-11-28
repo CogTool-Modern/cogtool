@@ -158,8 +158,8 @@ public abstract class ActionSet
     protected Combo mouseActionCombo = null;
     protected Combo touchActionCombo = null;
     protected Button configureTouchGesture = null;
-    protected TouchGesture touchGesture = TouchGesture.swipe(TouchGesture.Hand.RIGHT,
-        TouchGesture.Finger.INDEX, 1, 75, 0, 0);
+    protected TouchGesture touchGesture = TouchGesture.tap(TouchGesture.Kind.TAP, TouchGesture.Hand.RIGHT,
+        TouchGesture.Finger.INDEX);
 
     protected int mouseOverIndex = MousePressType.DISPLAY.length;
     protected int touchOverIndex = TapPressType.DISPLAY.length;
@@ -1109,7 +1109,7 @@ public abstract class ActionSet
         touchActionCombo.addListener(SWT.Selection, e -> updateGestureButton());
         configureTouchGesture = new Button(touchComp, SWT.PUSH);
         configureTouchGesture.setText("Configure...");
-        configureTouchGesture.setToolTipText("Configure ACT-Touch gesture parameters; predictions are not yet supported.");
+        configureTouchGesture.setToolTipText("Configure finger touch gesture parameters.");
         configureTouchGesture.addListener(SWT.Selection, e -> {
             TouchGesture edited = new TouchGestureDialog().open(touchComp.getShell(), touchGesture);
             if (edited != null && !edited.equals(touchGesture)) {

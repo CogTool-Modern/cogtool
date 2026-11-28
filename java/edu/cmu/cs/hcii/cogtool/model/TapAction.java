@@ -243,40 +243,54 @@ public class TapAction extends AAction
 
         if (gesture != null) {
             String detail = gesture.hand + ", " + gesture.finger;
+            String gestureName;
             switch (gesture.kind) {
+                case TAP:
+                    gestureName = L10N.get("TPA.FingerTap", "Tap");
+                    break;
+                case TAP_HOLD:
+                    gestureName = L10N.get("TPA.FingerHold", "Tap and Hold");
+                    break;
+                case TAP_RELEASE:
+                    gestureName = L10N.get("TPA.FingerRelease", "Release");
+                    break;
                 case SWIPE:
+                    gestureName = L10N.get("TPA.FingerSwipe", "Swipe");
                     detail += ", " + gesture.fingerCount + " fingers, " +
                               gesture.distance + " px, " + gesture.direction +
                               " rad, speed " + (gesture.speed == 0 ? "default" : gesture.speed);
                     break;
                 case PINCH:
+                    gestureName = L10N.get("TPA.FingerPinch", "Pinch");
                     detail += ", " + gesture.startWidth + " to " + gesture.endWidth + " px";
                     break;
                 case ROTATE:
+                    gestureName = L10N.get("TPA.FingerRotate", "Rotate");
                     detail += ", " + gesture.rotation + " rad";
                     break;
-                default: break;
+                default: throw new IllegalStateException("Unknown finger gesture " + gesture.kind);
             }
-            return gesture.kind.toString().replace('_', ' ') + " (" + detail + ")";
+            return L10N.get("TPA.FingerGesture", "Finger") + " " +
+                   gestureName + " (" + detail + ")";
         }
 
         if (getTapPressType() == TapPressType.Down) {
-            return result + L10N.get("TPA.TapDown", "Tap Down");
+            return result + L10N.get("TPA.StylusDown", "Stylus Down");
         }
         if (getTapPressType() == TapPressType.Up) {
-            return result + L10N.get("TPA.TapUp", "Tap Up");
+            return result + L10N.get("TPA.StylusUp", "Stylus Up");
         }
         if (getTapPressType() == TapPressType.Tap) {
-            return result + L10N.get("TPA.Tap", "Tap");
+            return result + L10N.get("TPA.StylusTap", "Stylus Tap");
         }
         if (getTapPressType() == TapPressType.DoubleTap) {
-            return result + L10N.get("TPA.DoubleTap", "Double Tap");
+            return result + L10N.get("TPA.StylusDoubleTap", "Stylus Double Tap");
         }
         if (getTapPressType() == TapPressType.TripleTap) {
-            return result + L10N.get("TPA.TripleTap", "Triple Tap");
+            return result + L10N.get("TPA.StylusTripleTap", "Stylus Triple Tap");
         }
         if (getTapPressType() == TapPressType.Hover) {
-            return result + L10N.get("TPA.Hover", "Hover");
+            return result + L10N.get("TPA.StylusHover", "Stylus Hover");
         }
 
         return result;

@@ -160,26 +160,26 @@ public class TapPressType extends EnumeratedInt
 
     // Various tap type definitions
     public static final TapPressType Tap =
-        new TapPressType(L10N.get("TPT.Tap", "Tap"), 0);
+        new TapPressType(L10N.get("TPT.StylusTap", "Stylus Tap"), 0);
 
     public static final TapPressType Down =
-        new TapPressType(L10N.get("TPT.Down-Tap", "Down-Tap"), 1);
+        new TapPressType(L10N.get("TPT.StylusDownTap", "Stylus Down"), 1);
 
     public static final TapPressType Up =
-        new TapPressType(L10N.get("TPT.Up-Tap", "Up-Tap"), 2);
+        new TapPressType(L10N.get("TPT.StylusUpTap", "Stylus Up"), 2);
 
     public static final TapPressType DoubleTap =
-        new TapPressType(L10N.get("TPT.Double-Tap", "Double-Tap"), 3);
+        new TapPressType(L10N.get("TPT.StylusDoubleTap", "Stylus Double Tap"), 3);
 
     public static final TapPressType Hover =
-        new TapPressType(L10N.get("TPT.Hover", "Hover"), 4);
+        new TapPressType(L10N.get("TPT.StylusHover", "Stylus Hover"), 4);
 
     public static final TapPressType TripleTap =
-        new TapPressType(L10N.get("TPT.Triple-Tap", "Triple-Tap"), 5);
+        new TapPressType(L10N.get("TPT.StylusTripleTap", "Stylus Triple Tap"), 5);
 
     // Parameterized ACT-Touch actions are represented by TapAction's gesture.
     public static final TapPressType Gesture =
-        new TapPressType(L10N.get("TPT.Gesture", "Touch gesture"), 6);
+        new TapPressType(L10N.get("TPT.FingerGesture", "Finger gesture"), 6);
 
     /**
      * Display ordering

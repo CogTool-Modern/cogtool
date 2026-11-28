@@ -72,6 +72,39 @@
     (ct-release (remhash (list hand finger) *cogtouch-contacts*)))
   (transition destination (current-device)))
 
+(def-additional-params hand-to-mouse (params)
+  (declare (ignore params))
+  (when (get-cogtool-plist :use-stylus) (list 'stylus)))
+
+;;; When the same hand alternates between the stylus model and ACT-Touch,
+;;; use the ACT-Touch hand-to-touch position (6,9) and target width 4 in
+;;; ACT-R motor coordinates. A separate stylus pickup/put-down time is not
+;;; included; the stylus remains available at its previous cursor position.
+(defstyle ct-hand-to-touch hand-ply hand finger r theta)
+
+(defmethod queue-output-events ((motor motor-module) (movement ct-hand-to-touch))
+  (call-next-method)
+  (schedule-event-relative
+   (exec-time movement) 'cogtouch-set-position :module :motor :output 'medium
+   :params (list (hand movement)
+                 (coerce (if (eq (hand movement) 'right)
+                             *cogtouch-right-start* *cogtouch-left-start*) 'vector))))
+
+(defun ct-hand-to-touch-request (motor spec)
+  (let* ((hand (verify-single-explicit-value (chunk-spec-slot-spec spec 'hand)
+                                             :motor 'ct-hand-to-touch 'hand))
+         (current (ecase hand (right (right-hand motor)) (left (left-hand motor))))
+         (movement (xy-to-polar (loc current) #(6 9))))
+    (if (zerop (vr movement))
+        (cogtouch-set-position hand (coerce (if (eq hand 'right)
+                                                *cogtouch-right-start* *cogtouch-left-start*) 'vector))
+      (progn
+        (emit-trace 'MOTOR 'CT-HAND-TO-TOUCH hand)
+        (prepare-movement motor
+                          (make-instance 'ct-hand-to-touch :hand hand :finger :dummy
+                                         :r (vr movement) :theta (vtheta movement)
+                                         :target-width 4.0))))))
+
 ;;; A movement to the target uses a separate virtual touch-hand position and
 ;;; does not generate a frame transition. Hand-ply supplies ACT-R's normal
 ;;; cursor Fitts coefficient, feature preparation, and motor finish time.
@@ -205,6 +238,7 @@
                              :params (loop for feature in features for value in values
                                            append (list (intern (symbol-name feature) :keyword) value)))))
 
+(extend-manual-requests-fct '((ct-hand-to-touch (:include motor-command)) (hand right)) 'ct-hand-to-touch-request)
 (extend-manual-requests-fct '((ct-move (:include motor-command)) (hand right) (finger index) loc) 'ct-move-request)
 (extend-manual-requests-fct '((ct-tap (:include motor-command)) (hand right) (finger index)) 'ct-request)
 (extend-manual-requests-fct '((ct-hold (:include motor-command)) (hand right) (finger index)) 'ct-request)

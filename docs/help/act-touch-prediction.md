@@ -21,8 +21,9 @@ not the production module.
 
 ## Demonstrations and contact state
 
-Select **Touch gesture** on a touchscreen transition and configure its hand,
-finger, and gesture-specific values. A hold leaves that finger down; release
+Select **Finger gesture** on a touchscreen transition and configure its hand,
+finger, and gesture-specific values. A newly configured finger gesture starts
+as a right-index-finger tap. A hold leaves that finger down; release
 must use the same hand and finger after the hold. A tap or another gesture
 cannot use an already held finger, including a thumb needed by pinch or
 rotation. A swipe uses the selected finger and the subsequent fingers in the
@@ -38,15 +39,40 @@ finger's existing position. Movement to an unchanged position takes no motor
 movement. Finger positions are deterministic; the touch-specific positional
 noise and drag-delay options of modern ACT-Touch are not modeled.
 
-Touch hands are currently tracked separately from CogTool's keyboard, mouse,
-and legacy stylus/tap hands. Therefore a demonstration that contains a new
-ACT-Touch gesture **and** a keyboard, mouse, or legacy touch action is rejected
-for prediction rather than omitting hand-switching costs. Auto-generated legacy
-menu actions have the same restriction. An older saved gesture script can also
-contain an automatically generated mouse-home step; regenerate that script
-from its demonstration before recomputing it. Speech and cognitive steps can
-still be used with gesture demonstrations. HTML prototype export does not
-implement these new gestures.
+The original touchscreen Tap, Double Tap, Triple Tap, Down, Up, and Hover
+actions are now labeled **Stylus Tap**, **Stylus Double Tap**, **Stylus Triple
+Tap**, **Stylus Down**, **Stylus Up**, and **Stylus Hover**. The labels clarify
+which model is used; saved action identifiers and existing stylus-only timing
+are unchanged. An old project that used the original Tap to represent a finger
+tap is not automatically converted. Edit its transition to use a finger gesture
+if the ACT-Touch model is intended.
+
+A task can combine finger gestures with Stylus Tap, Stylus Double Tap, and
+Stylus Triple Tap. The stylus uses the demonstration's right mouse hand. For a
+right-hand finger gesture, the model moves that hand to the touch device using
+ACT-Touch's hand-to-touch action (motor coordinates 6,9 and target width 4).
+When the hand next uses the stylus, it moves back using ACT-R's existing
+hand-to-mouse action. On returning to touch, the hand starts at the configured
+ACT-Touch default touchscreen position; the stylus cursor remains at its last
+position. These movements appear in the prediction timeline. Left-hand finger
+gestures do not move the right stylus hand. A right-hand finger must be
+released before using the stylus.
+
+This is an explicit modeling assumption: the pen is available at its last
+position and the hand movements use ACT-R's generic cursor/hand movement
+parameters. No separate time is currently charged for grasping, putting down,
+or picking up the stylus, and this mixed-input model has not been empirically
+calibrated. Keep this limitation in mind for tasks where stylus handling is
+significant.
+
+Mixed predictions currently require the right hand as the stylus/mouse hand.
+They still reject keyboard, mouse, and stylus down/up/hover actions when finger
+gestures are present. Auto-generated stylus actions owned by a finger gesture
+are also rejected; model those actions explicitly. An older saved gesture
+script can contain an automatically generated mouse-home step; regenerate that
+script from its demonstration before recomputing it. Speech and cognitive steps
+can still be used with gestures. HTML prototype export does not implement the
+new finger gestures.
 
 ## Research parameters
 
@@ -86,9 +112,11 @@ feature preparation and timing noise also apply. These are model predictions,
 not measured movement times.
 
 Run `sh tests/act-touch-prediction-smoke.sh` from a compiled Apple Silicon macOS
-checkout to build generated scripts without opening an SWT window. The test and runs them through the bundled ACT-R image. It checks all gesture
+checkout to build generated scripts without opening an SWT window. The test
+runs them through the bundled ACT-R image. It checks all gesture
 types, transitions, left/right timeline entries, hold and release, repeated
-positions, invalid contact sequences, inherited swipe speed, and sensitivity
+positions, mixed stylus/finger actions and hand switching, invalid contact
+sequences, inherited swipe speed, and sensitivity
 to swipe speed, pinch range, and rotation angle. `tests/act-touch-motor-probe.sh`
 exercises the request and contact adapter directly; `tests/act-touch-cogtool-probe.sh`
 checks it with the real CogTool device. `tests/act-touch-timing-probe.sh` checks

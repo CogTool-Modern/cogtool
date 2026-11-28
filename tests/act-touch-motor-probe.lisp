@@ -1,6 +1,8 @@
 (load "java/edu/cmu/cs/hcii/cogtool/resources/cogtool-act-touch-timing.lisp")
 (defvar *cogtool-plist* nil)
 (defun emit-trace (&rest args) (declare (ignore args)))
+;; CogTool normally supplies this trace-extension macro.
+(defmacro def-additional-params (&rest args) (declare (ignore args)) nil)
 (load "java/edu/cmu/cs/hcii/cogtool/resources/cogtool-act-touch-motor.lisp")
 (defclass ct-probe-device () ())
 (defmethod get-mouse-coordinates ((device ct-probe-device)) #(0 0))

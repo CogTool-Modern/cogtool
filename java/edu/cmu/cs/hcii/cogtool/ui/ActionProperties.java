@@ -142,8 +142,8 @@ public class ActionProperties
     public MouseButtonState mouseButton = MouseButtonState.Left;
     public MousePressType buttonAction = MousePressType.Click;
     public TapPressType tapAction = TapPressType.Tap;
-    public TouchGesture touchGesture = TouchGesture.swipe(TouchGesture.Hand.RIGHT,
-        TouchGesture.Finger.INDEX, 1, 75, 0, 0);
+    public TouchGesture touchGesture = TouchGesture.tap(TouchGesture.Kind.TAP, TouchGesture.Hand.RIGHT,
+        TouchGesture.Finger.INDEX);
     public int buttonState = AAction.NONE;
 
     // GraffitiAction parts

@@ -641,6 +641,8 @@ public class ACTRTraceParser implements TraceParser<ResultStep>
                                         "Move Finger to ",
                                         true));
 
+        declareStep(new MotorStepParser("CT-HAND-TO-TOUCH RIGHT", "Hand to Touch"));
+        declareStep(new MotorStepParser("CT-HAND-TO-TOUCH LEFT", "Hand to Touch", false, true));
         declareStep(new MotorStepParser("CT-MOVE-HAND LEFT", "Move Touch Hand", false, true));
         declareStep(new MotorStepParser("CT-MOVE-HAND RIGHT", "Move Touch Hand"));
         declareStep(new MotorStepParser("CT-(TAP|HOLD|RELEASE|SWIPE|PINCH|ROTATE) HAND LEFT .*",
@@ -648,9 +650,14 @@ public class ACTRTraceParser implements TraceParser<ResultStep>
         declareStep(new MotorStepParser("CT-(TAP|HOLD|RELEASE|SWIPE|PINCH|ROTATE) HAND RIGHT .*",
                                         "Touch ", true, false));
 
+        declareStep(new MotorStepParser("MOVE-CURSOR .* \"((?:\\\\\"|[^\"])*)\" .* STYLUS",
+                                        "Move Stylus to ",
+                                        true));
+        declareStep(new MotorStepParser("CLICK-MOUSE STYLUS", "Stylus Tap"));
         declareStep(new MotorStepParser("CLICK-MOUSE NIL", "Click Mouse"));
         declareStep(new MotorStepParser("CLICK-MOUSE T", "Tap"));
         declareStep(new MotorStepParser("HAND-TO-HOME", "Hand to Home"));
+        declareStep(new MotorStepParser("HAND-TO-MOUSE STYLUS", "Hand to Stylus"));
         declareStep(new MotorStepParser("HAND-TO-MOUSE", "Hand to Mouse"));
         declareStep(new MotorStepParser("PRESS-MOUSE-BUTTON", "Press Mouse Button"));
         declareStep(new MotorStepParser("RELEASE-MOUSE-BUTTON", "Release Mouse Button"));
