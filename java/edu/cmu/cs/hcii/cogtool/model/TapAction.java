@@ -92,6 +92,7 @@
 package edu.cmu.cs.hcii.cogtool.model;
 
 import org.apache.commons.lang.builder.HashCodeBuilder;
+import java.util.Objects;
 
 import edu.cmu.cs.hcii.cogtool.util.L10N;
 import edu.cmu.cs.hcii.cogtool.util.ObjectLoader;
@@ -102,13 +103,13 @@ import edu.cmu.cs.hcii.cogtool.util.ObjectSaver;
  */
 public class TapAction extends AAction
 {
-    public static final int edu_cmu_cs_hcii_cogtool_model_TapAction_version = 0;
+    public static final int edu_cmu_cs_hcii_cogtool_model_TapAction_version = 1;
 
     protected static final String tapPressTypeVAR = "tapPressType";
+    protected static final String gestureVAR = "gesture";
 
     protected TapPressType tapPressType;
-
-    private int myHashCode = hashCode();
+    protected TouchGesture gesture;
 
     private static ObjectSaver.IDataSaver<TapAction> SAVER =
         new ObjectSaver.ADataSaver<TapAction>() {
@@ -123,6 +124,7 @@ public class TapAction extends AAction
                 throws java.io.IOException
             {
                 saver.saveObject(v.tapPressType, tapPressTypeVAR);
+                if (v.gesture != null) saver.saveString(v.gesture.encode(), gestureVAR);
             }
         };
 
@@ -150,12 +152,16 @@ public class TapAction extends AAction
                         }
                         target.tapPressType = (TapPressType) value;
                     }
+                    else if (variable.equals(gestureVAR)) {
+                        target.gesture = TouchGesture.decode((String) value);
+                    }
                 }
             }
         };
 
     public static void registerLoader()
     {
+        ObjectLoader.registerLoader(TapAction.class.getName(), 0, LOADER);
         ObjectLoader.registerLoader(TapAction.class.getName(),
                                     edu_cmu_cs_hcii_cogtool_model_TapAction_version,
                                     LOADER);
@@ -168,7 +174,22 @@ public class TapAction extends AAction
     {
         super((pType == TapPressType.Hover) ? ActionType.MouseOver
                                             : ActionType.Tap);
+        if (pType == TapPressType.Gesture) {
+            throw new IllegalArgumentException("A touch gesture needs parameters");
+        }
         tapPressType = pType;
+    }
+
+    public TapAction(TouchGesture gesture)
+    {
+        super(ActionType.Tap);
+        this.gesture = Objects.requireNonNull(gesture, "gesture");
+        tapPressType = TapPressType.Gesture;
+    }
+
+    public TouchGesture getGesture()
+    {
+        return gesture;
     }
 
     /**
@@ -186,8 +207,12 @@ public class TapAction extends AAction
 
     public void setTapPressType(TapPressType t)
     {
+        if (t == TapPressType.Gesture) {
+            throw new IllegalArgumentException("A touch gesture needs parameters");
+        }
         if (tapPressType != t) {
             tapPressType = t;
+            gesture = null;
         }
     }
 
@@ -203,7 +228,8 @@ public class TapAction extends AAction
     @Override
     public AAction duplicate()
     {
-        TapAction newAction = new TapAction(tapPressType);
+        TapAction newAction = (gesture == null) ? new TapAction(tapPressType)
+                                                : new TapAction(gesture);
 
         newAction.copyState(this);
 
@@ -214,6 +240,25 @@ public class TapAction extends AAction
     public String getLocalizedString()
     {
         String result = "";
+
+        if (gesture != null) {
+            String detail = gesture.hand + ", " + gesture.finger;
+            switch (gesture.kind) {
+                case SWIPE:
+                    detail += ", " + gesture.fingerCount + " fingers, " +
+                              gesture.distance + " px, " + gesture.direction +
+                              " rad, speed " + (gesture.speed == 0 ? "default" : gesture.speed);
+                    break;
+                case PINCH:
+                    detail += ", " + gesture.startWidth + " to " + gesture.endWidth + " px";
+                    break;
+                case ROTATE:
+                    detail += ", " + gesture.rotation + " rad";
+                    break;
+                default: break;
+            }
+            return gesture.kind.toString().replace('_', ' ') + " (" + detail + ")";
+        }
 
         if (getTapPressType() == TapPressType.Down) {
             return result + L10N.get("TPA.TapDown", "Tap Down");
@@ -263,7 +308,8 @@ public class TapAction extends AAction
     protected boolean valueEquals(TapAction other)
     {
         return super.valueEquals(other) &&
-               (tapPressType == other.getTapPressType());
+               (tapPressType == other.getTapPressType()) &&
+               Objects.equals(gesture, other.gesture);
     }
 
     @Override
@@ -277,16 +323,7 @@ public class TapAction extends AAction
     @Override
     public int hashCode()
     {
-        if (myHashCode == 0 ) {
-            // Must have a unique ODD number for each class which uses
-            // hashCodeBuilder.
-            // this   : 10215, 10031
-            myHashCode =
-                new HashCodeBuilder(10215, 10031).appendSuper(super.hashCode())
-                                                 .append(getTapPressType())
-                                                 .toHashCode();
-        }
-
-        return myHashCode;
+        return new HashCodeBuilder(10215, 10031).appendSuper(super.hashCode())
+            .append(getTapPressType()).append(gesture).toHashCode();
     }
 }

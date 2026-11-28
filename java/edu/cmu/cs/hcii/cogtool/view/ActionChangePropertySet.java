@@ -309,9 +309,14 @@ public class ActionChangePropertySet extends ActionSet
 
         data.top = new FormAttachment(0, 5);
         data.left = new FormAttachment(touchActionLabel, 5, SWT.RIGHT);
-        data.right = new FormAttachment(100, -5);
+        data.right = new FormAttachment(configureTouchGesture, -5, SWT.LEFT);
 
         touchActionCombo.setLayoutData(data);
+
+        data = new FormData();
+        data.top = new FormAttachment(touchActionCombo, 0, SWT.CENTER);
+        data.right = new FormAttachment(100, -5);
+        configureTouchGesture.setLayoutData(data);
 
         transitionSourceLabelTouch.setVisible(false);
         transitionSourceNameTouch.setVisible(false);

@@ -848,6 +848,10 @@ public class ACTRPredictionAlgo extends APredictionAlgo
             out.print("    (let ((widget-trans (transitions widget)))");
             for (Transition t : widget.getTransitions().values()) {
                 AAction a = t.getAction();
+                // ACT-Touch transitions cannot be inferred as mouse clicks.
+                if (a instanceof TapAction && ((TapAction) a).getGesture() != null) {
+                    continue;
+                }
                 if (! (a instanceof ButtonAction || a instanceof TapAction)) {
                     // TODO For now we're just doing buttons, since that's all
                     //      Leonghwee needs; more needs to be added soon
@@ -2241,6 +2245,9 @@ public class ACTRPredictionAlgo extends APredictionAlgo
                 }
             }
             else if (type.equals(ActionType.Tap)) {
+                if (((TapAction) action).getTapPressType() == TapPressType.Gesture) {
+                    throw new ComputationException("ACT-Touch gesture prediction is not yet supported.");
+                }
                 TapPressType pt = ((TapAction) action).getTapPressType();
                 int times = 1;
                 if (pt.equals(TapPressType.DoubleTap)) {

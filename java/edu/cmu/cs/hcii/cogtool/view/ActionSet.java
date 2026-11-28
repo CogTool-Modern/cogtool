@@ -109,6 +109,7 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
@@ -118,6 +119,7 @@ import edu.cmu.cs.hcii.cogtool.model.KeyPressType;
 import edu.cmu.cs.hcii.cogtool.model.MouseButtonState;
 import edu.cmu.cs.hcii.cogtool.model.MousePressType;
 import edu.cmu.cs.hcii.cogtool.model.TapPressType;
+import edu.cmu.cs.hcii.cogtool.model.TouchGesture;
 import edu.cmu.cs.hcii.cogtool.model.TransitionDelay;
 import edu.cmu.cs.hcii.cogtool.ui.ActionProperties;
 import edu.cmu.cs.hcii.cogtool.util.ComboWithEnableFix;
@@ -155,6 +157,9 @@ public abstract class ActionSet
     protected Combo mouseButtonCombo = null;
     protected Combo mouseActionCombo = null;
     protected Combo touchActionCombo = null;
+    protected Button configureTouchGesture = null;
+    protected TouchGesture touchGesture = TouchGesture.swipe(TouchGesture.Hand.RIGHT,
+        TouchGesture.Finger.INDEX, 1, 75, 0, 0);
 
     protected int mouseOverIndex = MousePressType.DISPLAY.length;
     protected int touchOverIndex = TapPressType.DISPLAY.length;
@@ -1101,6 +1106,18 @@ public abstract class ActionSet
 
         touchActionCombo.select(0);
         touchActionCombo.addSelectionListener(widgetActionChange);
+        touchActionCombo.addListener(SWT.Selection, e -> updateGestureButton());
+        configureTouchGesture = new Button(touchComp, SWT.PUSH);
+        configureTouchGesture.setText("Configure...");
+        configureTouchGesture.setToolTipText("Configure ACT-Touch gesture parameters; predictions are not yet supported.");
+        configureTouchGesture.addListener(SWT.Selection, e -> {
+            TouchGesture edited = new TouchGestureDialog().open(touchComp.getShell(), touchGesture);
+            if (edited != null && !edited.equals(touchGesture)) {
+                touchGesture = edited;
+                touchActionCombo.notifyListeners(SWT.Selection, new Event());
+            }
+        });
+        updateGestureButton();
 
         return touchComp;
     }
@@ -1355,6 +1372,7 @@ public abstract class ActionSet
             props.useWhichParts = ActionProperties.USE_TOUCHSCREEN;
 
             props.tapAction = getTapPressType();
+            props.touchGesture = touchGesture;
 
             // TODO: Need tapModifierSet!
 //            if (this.buttonModifierSet != null) {
@@ -1432,6 +1450,7 @@ public abstract class ActionSet
     protected void setTap(ActionProperties props)
     {
         if (props != null) {
+            touchGesture = props.touchGesture;
             if (props.tapAction != null) {
                 setTapPressType(props.tapAction);
             }
@@ -1442,6 +1461,15 @@ public abstract class ActionSet
     {
         if (touchActionCombo != null) {
             touchActionCombo.setEnabled(enable);
+            updateGestureButton();
+        }
+    }
+
+    protected void updateGestureButton()
+    {
+        if (configureTouchGesture != null && touchActionCombo != null) {
+            configureTouchGesture.setEnabled(touchActionCombo.isEnabled() &&
+                touchActionCombo.getSelectionIndex() >= 0 && getTapPressType() == TapPressType.Gesture);
         }
     }
 
@@ -1559,6 +1587,7 @@ public abstract class ActionSet
                 for (int i = 0; i < TapPressType.DISPLAY.length; i++) {
                     if (TapPressType.DISPLAY[i].equals(action)) {
                         touchActionCombo.select(i);
+                        updateGestureButton();
                         return;
                     }
                 }

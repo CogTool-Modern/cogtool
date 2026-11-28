@@ -144,6 +144,7 @@ public class TapPressType extends EnumeratedInt
                     case 3: return TapPressType.DoubleTap;
                     case 4: return TapPressType.Hover;
                     case 5: return TapPressType.TripleTap;
+                    case 6: return TapPressType.Gesture;
                 }
 
                 return null;
@@ -176,11 +177,15 @@ public class TapPressType extends EnumeratedInt
     public static final TapPressType TripleTap =
         new TapPressType(L10N.get("TPT.Triple-Tap", "Triple-Tap"), 5);
 
+    // Parameterized ACT-Touch actions are represented by TapAction's gesture.
+    public static final TapPressType Gesture =
+        new TapPressType(L10N.get("TPT.Gesture", "Touch gesture"), 6);
+
     /**
      * Display ordering
      */
     public static final TapPressType[] DISPLAY =
-        { Tap, DoubleTap, TripleTap, Down, Up, Hover };
+        { Tap, DoubleTap, TripleTap, Down, Up, Hover, Gesture };
 
     // Constructor
     protected TapPressType(String lbl, int persistentValue)
@@ -192,7 +197,7 @@ public class TapPressType extends EnumeratedInt
      * The set of all values to support their iteration in a specific order.
      */
     protected static final TapPressType[] ITERATOR_ORDERING =
-        { Tap, Down, Up, DoubleTap, TripleTap, Hover };
+        { Tap, Down, Up, DoubleTap, TripleTap, Hover, Gesture };
 
     public static final List<TapPressType> VALUES =
         Collections.unmodifiableList(Arrays.asList(ITERATOR_ORDERING));

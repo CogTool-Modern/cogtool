@@ -1374,6 +1374,7 @@ public class DesignExportToHTML
 			}
 			else if (action instanceof TapAction) {
 				TapAction bAction = (TapAction) action;
+				if (bAction.getGesture() != null) continue;
 				TapPressType pressType = bAction.getTapPressType();
 				String destName = getFrameURL(transition.getDestination(), ".html");
 
@@ -1512,6 +1513,7 @@ public class DesignExportToHTML
 			}
 			else if (action instanceof TapAction) {
 				TapAction bAction = (TapAction) action;
+				if (bAction.getGesture() != null) continue;
 				TapPressType pressType = bAction.getTapPressType();
 				String destName = getFrameURL(transition.getDestination(), ".html");
 				int numClicks = 0;

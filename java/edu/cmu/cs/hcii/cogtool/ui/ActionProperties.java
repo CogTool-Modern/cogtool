@@ -106,6 +106,7 @@ import edu.cmu.cs.hcii.cogtool.model.MouseButtonState;
 import edu.cmu.cs.hcii.cogtool.model.MousePressType;
 import edu.cmu.cs.hcii.cogtool.model.TapAction;
 import edu.cmu.cs.hcii.cogtool.model.TapPressType;
+import edu.cmu.cs.hcii.cogtool.model.TouchGesture;
 import edu.cmu.cs.hcii.cogtool.model.Transition;
 import edu.cmu.cs.hcii.cogtool.model.TransitionDelay;
 import edu.cmu.cs.hcii.cogtool.model.TransitionSource;
@@ -141,6 +142,8 @@ public class ActionProperties
     public MouseButtonState mouseButton = MouseButtonState.Left;
     public MousePressType buttonAction = MousePressType.Click;
     public TapPressType tapAction = TapPressType.Tap;
+    public TouchGesture touchGesture = TouchGesture.swipe(TouchGesture.Hand.RIGHT,
+        TouchGesture.Finger.INDEX, 1, 75, 0, 0);
     public int buttonState = AAction.NONE;
 
     // GraffitiAction parts
@@ -168,6 +171,7 @@ public class ActionProperties
         mouseButton = fromProperties.mouseButton;
         buttonAction = fromProperties.buttonAction;
         tapAction = fromProperties.tapAction;
+        touchGesture = fromProperties.touchGesture;
         buttonState = fromProperties.buttonState;
         graffitiString = fromProperties.graffitiString;
         graffitiIsCmd = fromProperties.graffitiIsCmd;
@@ -332,7 +336,8 @@ public class ActionProperties
      */
     public AAction createTouchAction()
     {
-        return new TapAction(tapAction);
+        return tapAction == TapPressType.Gesture ? new TapAction(touchGesture)
+                                                  : new TapAction(tapAction);
     }
 
     /**
@@ -422,6 +427,7 @@ public class ActionProperties
                     public void visit(TapAction tap)
                     {
                         tapAction = tap.getTapPressType();
+                        if (tap.getGesture() != null) touchGesture = tap.getGesture();
 
                         useWhichParts = ActionProperties.USE_TOUCHSCREEN;
                     }

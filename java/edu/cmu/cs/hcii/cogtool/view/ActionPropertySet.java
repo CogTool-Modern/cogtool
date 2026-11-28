@@ -335,6 +335,7 @@ public class ActionPropertySet extends ActionSet
 
     protected void resetTouch()
     {
+        touchGesture = originalProperties.touchGesture;
         setTapPressType(originalProperties.tapAction);
     }
 
@@ -502,9 +503,14 @@ public class ActionPropertySet extends ActionSet
 
         data.top = new FormAttachment(0, 5);
         data.left = new FormAttachment(touchActionLabel, 5, SWT.RIGHT);
-        data.right = new FormAttachment(100, -5);
+        data.right = new FormAttachment(configureTouchGesture, -5, SWT.LEFT);
 
         touchActionCombo.setLayoutData(data);
+
+        data = new FormData();
+        data.top = new FormAttachment(touchActionCombo, 0, SWT.CENTER);
+        data.right = new FormAttachment(100, -5);
+        configureTouchGesture.setLayoutData(data);
 
 
 
@@ -1730,7 +1736,8 @@ public class ActionPropertySet extends ActionSet
 
     protected boolean isTouchChanged(ActionProperties props)
     {
-        return (getTapPressType() != props.tapAction);
+        return (getTapPressType() != props.tapAction) ||
+               (getTapPressType() == TapPressType.Gesture && !touchGesture.equals(props.touchGesture));
     }
 
     protected boolean isKeyboardChanged(ActionProperties props)
@@ -1792,6 +1799,7 @@ public class ActionPropertySet extends ActionSet
     protected void setTouchDefaults(TapPressType tpt)
     {
         defaultProperties.tapAction = tpt;
+        defaultProperties.touchGesture = touchGesture;
     }
 
     protected void setKeyboardDefaults(KeyPressType kpt,

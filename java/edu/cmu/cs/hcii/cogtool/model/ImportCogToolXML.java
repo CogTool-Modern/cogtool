@@ -202,6 +202,7 @@ public class ImportCogToolXML
     public static final String DEST_FRAME_NAME_ATTR = "destinationFrameName";
     public static final String BUTTON_ATTR = "button";
     public static final String ACTION_ATTR = "action";
+    public static final String GESTURE_ATTR = "gesture";
     public static final String IS_CMD_ATTR = "is-command";
     public static final String TASK_NAME_ATTR = "taskName";
     public static final String START_FRAME_NAME_ATTR = "startFrameName";
@@ -276,6 +277,7 @@ public class ImportCogToolXML
 
     public static final String DOWNUP_ACTION = "downUp";
     public static final String TAP_ACTION = "tap";
+    public static final String GESTURE_ACTION = "gesture";
     public static final String PRESS_ACTION = "press";
     public static final String DOUBLE_ACTION = "double";
     public static final String TRIPLE_ACTION = "triple";
@@ -1761,6 +1763,19 @@ public class ImportCogToolXML
         // TODO: currently, we have no place to put the modifiers; fix TapAction!
 
         String actionAttr = getAttributeValue(node, ACTION_ATTR);
+
+        if (GESTURE_ACTION.equalsIgnoreCase(actionAttr)) {
+            String encoded = getAttributeValue(node, GESTURE_ATTR);
+            try {
+                if (encoded == null) throw new IllegalArgumentException("Missing gesture parameters");
+                AAction action = new TapAction(TouchGesture.decode(encoded));
+                addAttributes(action, node);
+                return action;
+            } catch (IllegalArgumentException ex) {
+                failedObjectErrors.add("Invalid touch gesture: " + ex.getMessage());
+                return null;
+            }
+        }
 
         TapPressType tapAction = null;
 

@@ -2693,6 +2693,21 @@ by the Transition's end) to the next Frame ("Map1").
     etc.). Other types of Transitions, e.g., using a mouse, have other
     options in their properties pane.
 
+For a touchscreen transition, the **Touch gesture** action opens additional
+ACT-Touch gesture settings through **Configure...**. You can specify a tap,
+tap and hold, release, swipe, pinch or spread, or rotation, along with the
+hand and finger. Swipe settings include the number of consecutive fingers,
+distance in pixels, direction in radians, and speed; **Model default** leaves
+the speed to the eventual prediction model. Pinch widths are the distances
+between the finger and thumb in pixels. Swipe direction zero points right and
+positive angles turn clockwise on the screen. A positive rotation angle is clockwise.
+Settings are saved with the transition and included in CogTool XML exports.
+
+These actions currently describe transitions only. ACT-Touch prediction support
+is not yet implemented; a task containing one of these actions cannot receive
+an ACT-Touch prediction. The HTML prototype export does not implement the new
+gestures. Existing tap and stylus actions retain their previous behavior.
+
 Transitions can also be drawn to a nonexistent Frame by dragging to an
 area of the
 Design canvas that is not occupied by a Frame, as shown below from a

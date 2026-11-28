@@ -925,7 +925,14 @@ public class ExportCogToolXML
 
             xmlWriter.startElement(ImportCogToolXML.TOUCHSCREEN_ACTION_ELT,
                                    ImportCogToolXML.ACTION_ATTR,
-                                   getTapType(tapAction.getTapPressType()));
+                                   tapAction.getGesture() == null
+                                       ? getTapType(tapAction.getTapPressType())
+                                       : ImportCogToolXML.GESTURE_ACTION);
+
+            if (tapAction.getGesture() != null) {
+                xmlWriter.addAttribute(ImportCogToolXML.GESTURE_ATTR,
+                                       tapAction.getGesture().encode());
+            }
 
             addAttributesToXML(tapAction, xmlWriter);
 
